@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+https://script.google.com/macros/s/AKfycbzl3TeXiIwTaJQ4yaQP8vRenaYClioQY7ONB6YsyOoWy8D2tvONz34T7gz09OqW3CWp8g/exec
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>برنامج إدارة المنتجات والفواتير</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --background: #f3f4f6;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: right;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background-color: #f9fafb;
+            color: #4b5563;
+        }
+
+        .total-section {
+            margin-top: 20px;
+            text-align: left;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .print-btn {
+            background-color: #10b981;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .print-btn:hover {
+            background-color: #059669;
+        }
+
+        /* تنسيق الطباعة (شكل الفاتورة عند الطباعة) */
+        @media print {
+            body { background: white; padding: 0; }
+            .form-group, .print-btn, .delete-btn { display: none !important; }
+            .container { box-shadow: none; padding: 0; }
+            h2::after { content: " (فاتورة بيع)"; }
+        }
+
+        .delete-btn {
+            background-color: #ef4444;
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        .delete-btn:hover { background-color: #dc2626; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📝 نظام إدخال المنتجات والفواتير</h2>
+    
+    <!-- حقول الإدخال -->
+    <div class="form-group">
+        <input type="text" id="prodName" placeholder="اسم المنتج" required>
+        <input type="number" id="prodPrice" placeholder="السعر" min="0" step="0.01" required>
+        <input type="number" id="prodQty" placeholder="الكمية" min="1" value="1" required>
+        <button onclick="addProduct()">إضافة للموجز</button>
+    </div>
+
+    <!-- جدول المنتجات -->
+    <table>
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>السعر المفرد</th>
+                <th>الكمية</th>
+                <th>الإجمالي</th>
+                <th class="delete-btn-header">إجراء</th>
+            </tr>
+        </thead>
+        <tbody id="invoiceItems">
+            <!-- المنتجات المضافة ستظهر هنا -->
+        </tbody>
+    </table>
+
+    <!-- إجمالي الفاتورة -->
+    <div class="total-section">
+        <span>الإجمالي الكلي: </span>
+        <span id="finalTotal" style="color: #10b981;">0.00</span> ج.م
+    </div>
+
+    <!-- زر طباعة الفاتورة -->
+    <button class="print-btn" onclick="window.print()">🖨️ طباعة الفاتورة أو حفظها PDF</button>
+</div>
+
+<script>
+    let totalInvoiceAmount = 0;
+
+    function addProduct() {
+        const name = document.getElementById('prodName').value;
+        const price = parseFloat(document.getElementById('prodPrice').value);
+        const qty = parseInt(document.getElementById('prodQty').value);
+
+        // التأكد من إدخال بيانات صحيحة
+        if (!name || isNaN(price) || isNaN(qty) || qty <= 0 || price < 0) {
+            alert("من فضلك أدخلي بيانات المنتج بشكل صحيح.");
+            return;
+        }
+
+        const itemTotal = price * qty;
+        totalInvoiceAmount += itemTotal;
+
+        const tableBody = document.getElementById('invoiceItems');
+        
+        // إنشاء سطر جديد في الجدول
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${name}</td>
+            <td>${price.toFixed(2)}</td>
+            <td>${qty}</td>
+            <td>${itemTotal.toFixed(2)}</td>
+            <td><button class="delete-btn" onclick="deleteProduct(this, ${itemTotal})">حذف</button></td>
+        `;
+
+        tableBody.appendChild(row);
+
+        // تحديث الإجمالي الكلي
+        document.getElementById('finalTotal').innerText = totalInvoiceAmount.toFixed(2);
+
+        // تفريغ الحقول لإدخال منتج آخر
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodQty').value = '1';
+        document.getElementById('prodName').focus();
+    }
+
+    function deleteProduct(button, itemTotal) {
+        // حذف السطر من الجدول
+        const row = button.parentElement.parentElement;
+        row.remove();
+
+        // تخصيم المبلغ من الإجمالي
+        totalInvoiceAmount -= itemTotal;
+        document.getElementById('finalTotal').innerText = totalInvoiceAmount.toFixed(2);
+    }
+</script>
+
+</body>
+</html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>برنامج إدارة المنتجات والفواتير</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --background: #f3f4f6;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: right;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background-color: #f9fafb;
+            color: #4b5563;
+        }
+
+        .total-section {
+            margin-top: 20px;
+            text-align: left;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .print-btn {
+            background-color: #10b981;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .print-btn:hover {
+            background-color: #059669;
+        }
+
+        /* تنسيق الطباعة (شكل الفاتورة عند الطباعة) */
+        @media print {
+            body { background: white; padding: 0; }
+            .form-group, .print-btn, .delete-btn { display: none !important; }
+            .container { box-shadow: none; padding: 0; }
+            h2::after { content: " (فاتورة بيع)"; }
+        }
+
+        .delete-btn {
+            background-color: #ef4444;
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        .delete-btn:hover { background-color: #dc2626; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📝 نظام إدخال المنتجات والفواتير</h2>
+    
+    <!-- حقول الإدخال -->
+    <div class="form-group">
+        <input type="text" id="prodName" placeholder="اسم المنتج" required>
+        <input type="number" id="prodPrice" placeholder="السعر" min="0" step="0.01" required>
+        <input type="number" id="prodQty" placeholder="الكمية" min="1" value="1" required>
+        <button onclick="addProduct()">إضافة للموجز</button>
+    </div>
+
+    <!-- جدول المنتجات -->
+    <table>
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>السعر المفرد</th>
+                <th>الكمية</th>
+                <th>الإجمالي</th>
+                <th class="delete-btn-header">إجراء</th>
+            </tr>
+        </thead>
+        <tbody id="invoiceItems">
+            <!-- المنتجات المضافة ستظهر هنا -->
+        </tbody>
+    </table>
+
+    <!-- إجمالي الفاتورة -->
+    <div class="total-section">
+        <span>الإجمالي الكلي: </span>
+        <span id="finalTotal" style="color: #10b981;">0.00</span> ج.م
+    </div>
+
+    <!-- زر طباعة الفاتورة -->
+    <button class="print-btn" onclick="window.print()">🖨️ طباعة الفاتورة أو حفظها PDF</button>
+</div>
+
+<script>
+    let totalInvoiceAmount = 0;
+
+    function addProduct() {
+        const name = document.getElementById('prodName').value;
+        const price = parseFloat(document.getElementById('prodPrice').value);
+        const qty = parseInt(document.getElementById('prodQty').value);
+
+        // التأكد من إدخال بيانات صحيحة
+        if (!name || isNaN(price) || isNaN(qty) || qty <= 0 || price < 0) {
+            alert("من فضلك أدخلي بيانات المنتج بشكل صحيح.");
+            return;
+        }
+
+        const itemTotal = price * qty;
+        totalInvoiceAmount += itemTotal;
+
+        const tableBody = document.getElementById('invoiceItems');
+        
+        // إنشاء سطر جديد في الجدول
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${name}</td>
+            <td>${price.toFixed(2)}</td>
+            <td>${qty}</td>
+            <td>${itemTotal.toFixed(2)}</td>
+            <td><button class="delete-btn" onclick="deleteProduct(this, ${itemTotal})">حذف</button></td>
+        `;
+
+        tableBody.appendChild(row);
+
+        // تحديث الإجمالي الكلي
+        document.getElementById('finalTotal').innerText = totalInvoiceAmount.toFixed(2);
+
+        // تفريغ الحقول لإدخال منتج آخر
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodQty').value = '1';
+        document.getElementById('prodName').focus();
+    }
+
+    function deleteProduct(button, itemTotal) {
+        // حذف السطر من الجدول
+        const row = button.parentElement.parentElement;
+        row.remove();
+
+        // تخصيم المبلغ من الإجمالي
+        totalInvoiceAmount -= itemTotal;
+        document.getElementById('finalTotal').innerText = totalInvoiceAmount.toFixed(2);
+    }
+</script>
+
+</body>
+</html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>برنامج إدارة المنتجات والفواتير</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --background: #f3f4f6;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: right;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background-color: #f9fafb;
+            color: #4b5563;
+        }
+
+        .total-section {
+            margin-top: 20px;
+            text-align: left;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .print-btn {
+            background-color: #10b981;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .print-btn:hover {
+            background-color: #059669;
+        }
+
+        /* تنسيق الطباعة (شكل الفاتورة عند الطباعة) */
+        @media print {
+            body { background: white; padding: 0; }
+            .form-group, .print-btn, .delete-btn { display: none !important; }
+            .container { box-shadow: none; padding: 0; }
+            h2::after { content: " (فاتورة بيع)"; }
+        }
+
+        .delete-btn {
+            background-color: #ef4444;
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        .delete-btn:hover { background-color: #dc2626; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📝 نظام إدخال المنتجات والفواتير</h2>
+    
+    <!-- حقول الإدخال -->
+    <div class="form-group">
+        <input type="text" id="prodName" placeholder="اسم المنتج" required>
+        <input type="number" id="prodPrice" placeholder="السعر" min="0" step="0.01" required>
+        <input type="number" id="prodQty" placeholder="الكمية" min="1" value="1" required>
+        <button onclick="addProduct()">إضافة للموجز</button>
+    </div>
+
+    <!-- جدول المنتجات -->
+    <table>
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>السعر المفرد</th>
+                <th>الكمية</th>
+                <th>الإجمالي</th>
+                <th class="delete-btn-header">إجراء</th>
+            </tr>
+        </thead>
+        <tbody id="invoiceItems">
+            <!-- المنتجات المضافة ستظهر هنا -->
+        </tbody>
+    </table>
+
+    <!-- إجمالي الفاتورة -->
+    <div class="total-section">
+        <span>الإجمالي الكلي: </span>
+        <span id="finalTotal" style="color: #10b981;">0.00</span> ج.م
+    </div>
+
+    <!-- زر طباعة الفاتورة -->
+    <button class="print-btn" onclick="window.print()">🖨️ طباعة الفاتورة أو حفظها PDF</button>
+</div>
+
+<script>
+    let totalInvoiceAmount = 0;
+
+    function addProduct() {
+        const name = document.getElementById('prodName').value;
+        const price = parseFloat(document.getElementById('prodPrice').value);
+        const qty = parseInt(document.getElementById('prodQty').value);
+
+        // التأكد من إدخال بيانات صحيحة
+        if (!name || isNaN(price) || isNaN(qty) || qty <= 0 || price < 0) {
+            alert("من فضلك أدخلي بيانات المنتج بشكل صحيح.");
+            return;
+        }
+
+        const itemTotal = price * qty;
+        totalInvoiceAmount += itemTotal;
+
+        const tableBody = document.getElementById('invoiceItems');
+        
+        // إنشاء سطر جديد في الجدول
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${name}</td>
+            <td>${price.toFixed(2)}</td>
+            <td>${qty}</td>
+            <td>${itemTotal.toFixed(2)}</td>
+            <td><button class="delete-btn" onclick="deleteProduct(this, ${itemTotal})">حذف</button></td>
+        `;
+
+        tableBody.appendChild(row);
+
+        // تحديث الإجمالي الكلي
+        document.getElementById('finalTotal').innerText = totalInvoiceAmount.toFixed(2);
+
+        // تفريغ الحقول لإدخال منتج آخر
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodQty').value = '1';
+        document.getElementById('prodName').focus();
+    }
+
+    function deleteProduct(button, itemTotal) {
+        // حذف السطر من الجدول
+        const row = button.parentElement.parentElement;
+        row.remove();
+
+        // تخصيم المبلغ من الإجمالي
+        totalInvoiceAmount -= itemTotal;
+        document.getElementById('finalTotal').innerText = totalInvoiceAmount.toFixed(2);
+    }
+</script>
+
+</body>
+</html>
